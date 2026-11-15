@@ -1,4 +1,4 @@
-# YO AMO EL PEDEFE 1.8.0
+# YO AMO EL PEDEFE 1.9.0
 
 Herramientas PDF gratis en el navegador, con un **Editor PDF avanzado integrado** (procedente de FOTOPEA). Todo se procesa en tu equipo.
 

@@ -103,6 +103,13 @@ header{gap:12px 16px}
 @media(max-width:600px){.cat h2{font-size:14px}.chip{padding:9px 14px}#up{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>
+.hero{display:flex;justify-content:center;margin:8px 0 6px}
+.hero-card{width:100%;max-width:640px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 22px;border:2px solid var(--ac);background:linear-gradient(135deg,#fff,#fff1f5);box-shadow:0 14px 34px #e5174f2e}
+.hero-card i{width:72px;height:72px;font-size:36px;border-radius:20px}.hero-card b{font-size:22px;letter-spacing:-.3px}.hero-card span{font-size:15px;color:var(--mut);max-width:460px}
+.hero-card .hero-go{margin-top:8px;background:linear-gradient(135deg,#e5174f,#ff5a4d);color:#fff;font-weight:700;font-size:15px;padding:9px 22px;border-radius:999px}
+@media(max-width:600px){.hero-card{padding:20px 16px}.hero-card b{font-size:19px}}
+</style>
 </head><body>
 <div id="pbw"><div id="pb"></div></div>
 <header><h1 onclick="goHome()" style="cursor:pointer">YO AMO <b>EL PEDEFE</b></h1><input id="q" type="search" placeholder="Buscar herramienta…" aria-label="Buscar herramienta"></header>
@@ -175,7 +182,7 @@ const T=[
 {id:'num',n:'Números de página',i:'🔢',c:'Otras herramientas',d:'Numera las páginas',k:'num',act:'Añadir números',multi:1},
 {id:'protect',n:'Proteger con contraseña',i:'🔒',c:'Otras herramientas',d:'Cifrado AES-256 con permisos',k:'protect',act:'Proteger PDF',multi:1},
 {id:'ocr',n:'OCR PDF',i:'🔎',c:'Convertir PDF',d:'Texto seleccionable y buscable en PDF escaneados',k:'ocr',act:'Reconocer texto'},
-{id:'sign',n:'Firmar con certificado digital',i:'🖋️',c:'Otras herramientas',d:'Firma PAdES real: AutoFirma (ordenador) y móvil iOS/Android (2 vías)',k:'sign',act:'Firmar con AutoFirma'},
+{id:'sign',n:'Firmar con certificado digital',i:'🖋️',c:'Otras herramientas',d:'Firma PAdES real: AutoFirma en ordenador y, en iOS/Android, la app AutoFirma o un certificado .p12',k:'sign',act:'Firmar con AutoFirma'},
 {id:'meta',n:'Metadatos',i:'🏷️',c:'Otras herramientas',d:'Consulta y edita título, autor, etc.',k:'meta',act:'Guardar metadatos'},
 {id:'view',n:'Visor y miniaturas',i:'👁️',c:'Otras herramientas',d:'Mira tu PDF página a página',k:'pages',view:1}
 ];
@@ -197,7 +204,7 @@ function renderTool(id){const t=T.find(x=>x.id==id);(S.files||[]).forEach(f=>f.t
  inp.onchange=go(async()=>{await addFiles(inp.files);inp.value=''});
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('ov')};dz.ondragleave=()=>dz.classList.remove('ov');
  dz.ondrop=go(async e=>{e.preventDefault();dz.classList.remove('ov');await addFiles(e.dataTransfer.files)});
- const opts=H('div',{class:'opts',id:'opts'});if(O[t.k]){opts.innerHTML=typeof O[t.k]=='function'?O[t.k]():'';opts.oninput=()=>{t.k=='compress'&&updEst();t.k=='sign'&&(signMode(),SG.place&&SG.place())};if(t.k=='num')setTimeout(()=>{$('#o_pv').onclick=numPrev},0);if(t.k=='sign')setTimeout(()=>{if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&$('#o_sm'))$('#o_sm').value='p';signMode()},0);if(t.k=='imgconv')setTimeout(webpUI,0);if(PV[t.k]){setTimeout(PV[t.k],0);opts.addEventListener('input',()=>PV[t.k]())}}
+ const opts=H('div',{class:'opts',id:'opts'});if(O[t.k]){opts.innerHTML=typeof O[t.k]=='function'?O[t.k]():'';opts.oninput=()=>{t.k=='compress'&&updEst();t.k=='sign'&&(signMode(),SG.place&&SG.place())};if(t.k=='num')setTimeout(()=>{$('#o_pv').onclick=numPrev},0);if(t.k=='sign')setTimeout(()=>{if(MOB!='pc'&&$('#o_sm'))$('#o_sm').value='m';signMode()},0);if(t.k=='imgconv')setTimeout(webpUI,0);if(PV[t.k]){setTimeout(PV[t.k],0);opts.addEventListener('input',()=>PV[t.k]())}}
  m.append(H('div',{class:'top'},H('button',{class:'btn',onclick:goHome},'← Volver'),H('h2',{},t.i+' '+t.n),H('button',{class:'btn',onclick:()=>{renderTool(id);scrollTo(0,0)}},'Borrar y empezar de nuevo')),
   H('p',{class:'muted'},t.d),dz,H('div',{id:'files'}),opts,H('div',{class:'bar',id:'bar'}),H('div',{class:'grid',id:'grid'}),
   H('div',{id:'act'},...(t.act?[H('button',{class:'btn pri',id:'go',onclick:go(run)},t.act)]:[]),H('div',{id:'st'})),H('div',{id:'res'}));
@@ -671,19 +678,21 @@ const numPrev=go(async()=>{if(!S.files.length)throw new Error('Primero añade un
 
 /* ============ Firma con certificado: colocación visual + AutoFirma (PAdES) ============ */
 const SG={};
-O.sign=()=>`<label style="grid-column:1/-1">Método de firma<select id="o_sm"><option value="d">Ordenador: AutoFirma instalado</option><option value="o">iOS / Android · Oficial: «Cliente @firma móvil» (necesita servidor intermedio)</option><option value="p">iOS / Android · Alternativa: certificado .p12 en este navegador</option></select></label>
-<div class="est" id="sm_o" hidden style="grid-column:1/-1"><p><b>Vía oficial móvil.</b> Instala <b>Cliente @firma móvil</b> (App Store / Google Play) e importa en la app tu certificado. Esta vía <b>no funciona sin servidor</b>: el PDF se deposita en los servicios intermedios de @firma (storage) y la app lo recoge (retrieve). Indica las URL de los <b>tuyos</b> (o las de tu organismo). Según la documentación oficial, las firmas hechas desde Android pueden no mostrar apariencia visible.</p>
-<div class="opts" style="margin:6px 0"><label>URL del servicio storage<input id="o_st" placeholder="https://…/afirma-signature-storage/StorageService"></label><label>URL del servicio retrieve<input id="o_rt" placeholder="https://…/afirma-signature-retriever/RetrieveService"></label></div>
-<label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="o_ok"> Entiendo que el PDF se enviará a ese servidor intermedio</label></div>
+O.sign=()=>`<label style="grid-column:1/-1">Método de firma<select id="o_sm"><option value="d">Ordenador: AutoFirma instalado</option><option value="m">Móvil (iOS / Android) · App AutoFirma</option><option value="p">Móvil (iOS / Android) · Alternativa: certificado .p12 en este navegador</option></select></label>
+<div class="est" id="sm_m" hidden style="grid-column:1/-1"><p><b>Firmar con la app AutoFirma del móvil.</b> Pulsa el botón: se intentará abrir la app y, si no la tienes, se abre su ficha en <span id="sm_store">la tienda de aplicaciones</span> para instalarla.</p>
+<div class="bar"><button type="button" class="btn pri" id="m_open">Abrir AutoFirma</button><button type="button" class="btn" id="m_store">Instalar desde la tienda</button></div>
+<p class="muted" id="m_det"></p>
+<p><b>Después de abrirla:</b> (1) lleva el PDF al móvil, (2) fírmalo dentro de la app con tu certificado, (3) cárgalo aquí para comprobarlo.</p>
+<div class="bar"><button type="button" class="btn" id="m_save">1 · Guardar / compartir el PDF</button><label class="btn" style="cursor:pointer">3 · Cargar el PDF firmado<input type="file" id="m_in" accept=".pdf,application/pdf" hidden></label></div>
+<p class="muted">La app abre y firma en el móvil, pero no puede devolver el archivo a esta página: por eso el paso 3 es manual. La posición del recuadro se elige dentro de la app. Este método no se ha probado en un móvil real.</p></div>
 <div class="est" id="sm_p" hidden style="grid-column:1/-1"><p><b>Alternativa en el navegador.</b> Funciona en iOS y Android sin app ni servidor: eliges tu certificado exportado (.p12/.pfx) y su contraseña, y la firma PAdES se calcula <b>en este dispositivo</b>. El certificado y la contraseña no se envían ni se guardan, pero la página los maneja en memoria. Solo certificados con clave RSA, y PDF sin firmas previas.</p>
 <div class="opts" style="margin:6px 0"><label>Certificado (.p12 / .pfx)<input type="file" id="o_pf" accept=".p12,.pfx,application/x-pkcs12"></label><label>Contraseña del certificado<input type="password" id="o_pp" autocomplete="off"></label></div></div>
-<label><span><input type="checkbox" id="o_v" checked> Firma visible en el documento</span></label>
-${tsUI('sg',{z:10,nopv:1})}
-<label style="grid-column:1/-1">Texto visible (AutoFirma sustituye $$SUBJECTCN$$ por el nombre del certificado y $$SIGNDATE=…$$ por la fecha)<textarea id="o_tx" style="min-height:70px">Firmado digitalmente por $$SUBJECTCN$$
+<label class="sgo"><span><input type="checkbox" id="o_v" checked> Firma visible en el documento</span></label>
+<div class="sgo" style="grid-column:1/-1">${tsUI('sg',{z:10,nopv:1})}</div>
+<label class="sgo" style="grid-column:1/-1">Texto visible (AutoFirma sustituye $$SUBJECTCN$$ por el nombre del certificado y $$SIGNDATE=…$$ por la fecha)<textarea id="o_tx" style="min-height:70px">Firmado digitalmente por $$SUBJECTCN$$
 Fecha: $$SIGNDATE=dd/MM/yyyy HH:mm$$</textarea></label>
-<label>Motivo de la firma (opcional)<input id="o_rs"></label>
-<div class="est" id="sm_d" style="grid-column:1/-1"><p><b>Cómo funciona.</b> Colocas el recuadro sobre la página y la app llama a <b>AutoFirma</b> (instalada en tu ordenador) mediante <code>afirma://</code> y un WebSocket local. AutoFirma te deja elegir el certificado y crea la firma <b>PAdES</b> con su apariencia visible dentro del propio campo de firma. El PDF no sale de tu equipo y la clave privada nunca pasa por esta página.</p>
-<p><b>Necesitas:</b> AutoFirma instalado (firmaelectronica.gob.es), un certificado instalado (DNIe, FNMT, etc.) y Chrome, Edge o Firefox. El navegador puede pedir permiso para abrir AutoFirma. AutoFirma puede ofuscar números de identificación del nombre mostrado, según su configuración.</p></div>`;
+<label class="sgo">Motivo de la firma (opcional)<input id="o_rs"></label>
+`;
 async function signUI(){const g=$('#grid');if(!g)return;g.replaceChildren();g.classList.add('sg');const F=S.files[0];if(!F){SG.f=null;SG.place=null;return}
  if(SG.f!==F.uid){SG.f=F.uid;SG.pg=1;SG.r=null}
  const cv=H('canvas'),txt=H('span'),bx=H('div',{class:'sbox'},txt,H('i',{class:'sh'})),cw=H('div',{class:'sgw'},cv,bx),pgl=H('span'),warn=H('span',{class:'muted'});
@@ -703,14 +712,12 @@ async function signUI(){const g=$('#grid');if(!g)return;g.replaceChildren();g.cl
    if(rs){r.w=Math.max(60,Math.min(SG.W-r.l,s0.r.w+dx));r.h=Math.max(30,Math.min(SG.H-r.t,s0.r.h+dy))}else{r.l=Math.max(0,Math.min(SG.W-r.w,s0.r.l+dx));r.t=Math.max(0,Math.min(SG.H-r.t*0-r.h,s0.r.t+dy))}place()};
   const up=()=>{bx.removeEventListener('pointermove',mv);bx.removeEventListener('pointerup',up)};bx.addEventListener('pointermove',mv);bx.addEventListener('pointerup',up);e.preventDefault()};
  await draw()}
-X.sign=async()=>{if($('#o_sm').value=='p')return signP12();const mode=$('#o_sm').value,F=S.files[0],vis=$('#o_v').checked,r=SG.r,ep=[];
+X.sign=async()=>{if($('#o_sm').value=='p')return signP12();if($('#o_sm').value=='m')throw new Error('Con la app del móvil usa los botones de arriba.');const F=S.files[0],vis=$('#o_v').checked,r=SG.r,ep=[];
  if(vis){if(!r)throw new Error('Espera a que se muestre la página y coloca el recuadro de firma.');const i=Math.round;
   ep.push('signaturePage='+SG.pg,`signaturePositionOnPageLowerLeftX=${i(r.l)}`,`signaturePositionOnPageLowerLeftY=${i(SG.H-r.t-r.h)}`,`signaturePositionOnPageUpperRightX=${i(r.l+r.w)}`,`signaturePositionOnPageUpperRightY=${i(SG.H-r.t)}`,
    'layer2Text='+$('#o_tx').value.replace(/\r?\n/g,'\\n'),...afirmaFont())}
  const rsn=$('#o_rs').value.trim();if(rsn)ep.push('signReason='+rsn);
- if(mode=='o'){if(!$('#o_ok').checked)throw new Error('Marca la casilla que confirma el envío del PDF al servidor intermedio.');if(!/^https:\/\//.test($('#o_st').value.trim())||!/^https:\/\//.test($('#o_rt').value.trim()))throw new Error('Indica las dos URL (https) de los servicios intermedios storage y retrieve.')}
  const AS=await lib(AUTOSCRIPT_URL,'AutoScript');
- if(mode=='o'){if(typeof AS.setServlets!='function')throw new Error('Esta copia de autoscript.js no admite servicios intermedios (setServlets). Usa la versión oficial del CTT.');AS.setServlets($('#o_st').value.trim(),$('#o_rt').value.trim())}
  $('#st').textContent='Abriendo AutoFirma… permite que el navegador la abra y elige tu certificado allí.';
  AS.cargarAppAfirma();
  const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(new Blob([F.bytes]))});
@@ -726,10 +733,32 @@ X.sign=async()=>{if($('#o_sm').value=='p')return signP12();const mode=$('#o_sm')
   'la validez criptográfica y del certificado NO se comprueba aquí: valídala en Adobe Acrobat o en valide.redsara.es'].join(' · ')}])};
 
 
+
+/* ============ Firma en el móvil con la app AutoFirma: detección de dispositivo, apertura y enlace a la tienda ============ */
+const MOB=(()=>{const u=navigator.userAgent;return /iPhone|iPad|iPod/.test(u)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/i.test(u)?'android':'pc'})();
+const AF_STORE={android:'https://play.google.com/store/apps/details?id=es.gob.afirma',ios:'https://apps.apple.com/es/app/autofirma-app/id627410001'};
+/* Una web no puede saber si una app está instalada: se intenta abrirla y, si la página no pierde el foco, se asume que no lo está */
+function openAfirmaApp(){return new Promise(res=>{if(MOB=='pc')return res('pc');let left=false;const mark=()=>{left=true};
+ const ev=[['visibilitychange',()=>{if(document.hidden)mark()}],['pagehide',mark],['blur',mark]];ev.forEach(([n,f])=>addEventListener(n,f));
+ const url=MOB=='android'?'intent://#Intent;scheme=afirma;package=es.gob.afirma;S.browser_fallback_url='+encodeURIComponent(AF_STORE.android)+';end':'afirma://';
+ location.href=url;
+ setTimeout(()=>{ev.forEach(([n,f])=>removeEventListener(n,f));if(left)res('app');else{res('store');if(MOB=='ios')location.href=AF_STORE.ios}},2200)})}
+let mobDone=0;
+function mobInit(){const o=$('#m_open');if(!o||o._i)return;o._i=1;
+ const nm=MOB=='android'?'Google Play':MOB=='ios'?'App Store':'la tienda de aplicaciones';$('#sm_store').textContent=nm;
+ $('#m_det').textContent=MOB=='pc'?'Estás en un ordenador: para firmar aquí usa el método «AutoFirma» del ordenador. Los botones de este método solo funcionan en iOS y Android.':'Dispositivo detectado: '+(MOB=='ios'?'iPhone / iPad (iOS)':'Android')+'. El navegador no puede saber si la app está instalada: se intenta abrir y, si no responde, se abre '+nm+'.';
+ $('#m_store').onclick=()=>{if(MOB=='pc')return err(new Error('Abre esta página desde un móvil iOS o Android.'));location.href=AF_STORE[MOB]};
+ o.onclick=go(async()=>{if(MOB=='pc')throw new Error('Abre esta página desde un móvil iOS o Android.');$('#m_det').textContent='Abriendo AutoFirma…';const r=await openAfirmaApp();$('#m_det').textContent=r=='app'?'AutoFirma se ha abierto.':'No se pudo abrir AutoFirma: se abre '+nm+' para instalarla.'});
+ $('#m_save').onclick=go(async()=>{const F=S.files[0];if(!F)throw new Error('Primero añade el PDF que quieres firmar.');const f=new File([F.bytes],F.name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:F.name});return}catch(e){if(e&&e.name=='AbortError')return}}dl(f,F.name)});
+ $('#m_in').onchange=go(async()=>{const f=$('#m_in').files[0];$('#m_in').value='';if(!f)return;const u=new Uint8Array(await f.arrayBuffer());
+  if(!padesCheck(u))throw new Error('Este PDF no contiene una firma PAdES reconocible. No se muestra como firmado.');
+  setRes([{name:f.name,blob:pdfBlob(u),note:'Firma PAdES detectada (estructura verificada: ByteRange y contenedor CMS) · la validez criptográfica y del certificado NO se comprueba aquí: valídala en Adobe Acrobat o en valide.redsara.es'}])})}
 /* ============ Versión (fuente única: el primer elemento del historial) ============ */
 /* Criterio: MAYOR = cambio incompatible · MENOR = herramienta o función nueva · PARCHE = corrección.
    Al modificar el proyecto, añade una entrada AL PRINCIPIO de CHANGELOG: el pie de página y la versión interna salen de ahí. */
 const CHANGELOG=[
+ ['1.9.0','Editor PDF avanzado destacado y centrado al inicio. Firma: nuevo método con la app AutoFirma del móvil (detecta iOS/Android, abre la app o la tienda), se quita @firma móvil, botón «Firmar» en la alternativa y sin explicación en AutoFirma de ordenador'],
  ['1.8.0','Editor PDF avanzado integrado (texto, imágenes, anotaciones, formularios, firma visual, OCR, páginas, conversión, compresión, cifrado AES-256, proyectos .pedefe e historial). pdf-lib y JSZip pasan a la carpeta vendor/ (funcionan sin conexión)'],
  ['1.7.1','Firma: método móvil preseleccionado en iOS/Android y más visible en el buscador'],
  ['1.7.0','Página principal en 6 categorías con accesos rápidos, historial/botón atrás, botón subir, conversor de imágenes y de audio (WAV/FLAC)'],
@@ -831,7 +860,9 @@ X.ocr=async()=>{const T=await lib(TESS_URL,'Tesseract'),F=S.files[0],lang=$('#o_
 /* ============ Firma en iOS/Android ============ */
 /* Método 1 (oficial): «Cliente @firma móvil» vía servicios intermedios (storage/retrieve) del propio usuario.
    Método 2 (alternativa): firma PAdES local con un certificado .p12/.pfx, sin servidor ni app. */
-function signMode(){const m=$('#o_sm');if(!m)return;for(const[k,id]of[['d','sm_d'],['o','sm_o'],['p','sm_p']]){const e=$('#'+id);if(e)e.hidden=m.value!=k}}
+function signMode(){const m=$('#o_sm');if(!m)return;const v=m.value;for(const[k,id]of[['m','sm_m'],['p','sm_p']]){const e=$('#'+id);if(e)e.hidden=v!=k}
+ document.querySelectorAll('.sgo').forEach(e=>e.hidden=v=='m');const g=$('#grid');if(g)g.hidden=v=='m';
+ const b=$('#go');if(b){b.hidden=v=='m';b.textContent=v=='d'?'Firmar con AutoFirma':'Firmar'}mobInit()}
 /*SIGN-START*/
 const dl_=n=>n<128?[n]:n<256?[0x81,n]:n<65536?[0x82,n>>8,n&255]:[0x83,n>>16,(n>>8)&255,n&255];
 const der=(tag,...p)=>{const c=U8(new Uint8Array(0),...p);return U8(new Uint8Array([tag,...dl_(c.length)]),c)};
@@ -1118,8 +1149,10 @@ T.forEach(t=>{const c=CATS.find(x=>x[0]==CATMAP[t.id]);if(!c)throw new Error('He
 const KW={editor:'editar editor acrobat texto escribir imagen anotar anotacion resaltar subrayar tachar nota comentario formulario campo firmar firma dibujar forma flecha enlace sello encabezado pie ocr comprimir proteger contrasena paginas organizar proyecto',img2pdf:'jpg jpeg png webp bmp gif tiff tif svg foto imagen',docx2pdf:'word doc docx documento',xlsx2pdf:'excel xls xlsx csv hoja calculo',txt2pdf:'texto txt',pdf2jpg:'imagen jpg jpeg',pdf2png:'imagen png',pdf2txt:'texto txt extraer',pdf2docx:'word doc docx',pdf2xlsx:'excel xlsx tablas',pdf2pptx:'powerpoint ppt pptx diapositivas',
  merge:'combinar juntar',split:'separar partir',extract:'sacar paginas',delete:'borrar quitar paginas',reorder:'ordenar mover',rotate:'girar',compress:'reducir tamano peso',wm:'sello watermark',num:'paginar numeracion',meta:'titulo autor propiedades',view:'visor ver abrir',protect:'cifrar clave password contrasena',sign:'firma electronica autofirma certificado pades dni movil iphone ios android p12 pfx',ocr:'escaneado reconocer texto',ocrimg:'foto escaner texto ocr',imgconv:'convertir cambiar formato jpg png webp bmp tiff svg',audioconv:'convertir cambiar formato mp3 wav flac ogg aac m4a sonido musica'};
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function home(){S={};const ws=norm($('#q').value.trim()).split(/\s+/).filter(Boolean),m=$('#main');m.replaceChildren();let tot=0;
- const secs=CATS.map(([k,name,ic])=>{const ts=T.filter(t=>t.c==name&&ws.every(w=>norm(`${t.n} ${t.d} ${KW[t.id]||''} ${name}`).includes(w)));tot+=ts.length;return[k,name,ic,ts]}).filter(s=>s[3].length);
+function home(){S={};const ws=norm($('#q').value.trim()).split(/\s+/).filter(Boolean),m=$('#main'),hit=t=>ws.every(w=>norm(`${t.n} ${t.d} ${KW[t.id]||''} ${t.c||''}`).includes(w));m.replaceChildren();
+ const ed=T.find(t=>t.id=='editor'),edOk=ed&&hit(ed);let tot=edOk?1:0;
+ const secs=CATS.map(([k,name,ic])=>{const ts=T.filter(t=>t.id!='editor'&&t.c==name&&hit(t));tot+=ts.length;return[k,name,ic,ts]}).filter(s=>s[3].length);
+ if(edOk)m.append(H('section',{class:'hero','aria-label':'Editor PDF avanzado'},H('button',{class:'tool hero-card',onclick:()=>openTool('editor')},H('i',{},ed.i),H('b',{},ed.n),H('span',{},ed.d),H('em',{class:'hero-go'},'Abrir el editor →'))));
  if(!ws.length)m.append(H('nav',{class:'chips','aria-label':'Categorías'},...CATS.map(([k,,ic,sh])=>H('button',{class:'chip',onclick:()=>{const e=$('#cat_'+k);e&&e.scrollIntoView({behavior:'smooth',block:'start'})}},ic+' '+sh))));
  else m.append(H('p',{class:'muted',role:'status'},tot?`${tot} herramienta${tot>1?'s':''} encontrada${tot>1?'s':''}`:'Ninguna herramienta coincide con tu búsqueda.'));
  for(const[k,name,ic,ts]of secs)m.append(H('section',{id:'cat_'+k,class:'cat'},H('h2',{},ic+' '+name,H('small',{},String(ts.length))),H('div',{class:'tools'},...ts.map(t=>H('button',{class:'tool',onclick:()=>openTool(t.id)},H('i',{},t.i),H('b',{},t.n),H('span',{},t.d))))))}

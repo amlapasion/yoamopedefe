@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2a1d5e"><link rel="icon" type="image/png" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PEDEFE"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>YO AMO EL PEDEFE · Herramientas PDF gratis</title>
 <style>
 :root{--ink:#14213d;--bg:#eef1f6;--ac:#e5174f;--ac2:#ffd23f;--mut:#5b6478;--ln:#d6dbe6}
@@ -109,10 +111,13 @@ header{gap:12px 16px}
 .hero-card i{width:72px;height:72px;font-size:36px;border-radius:20px}.hero-card b{font-size:22px;letter-spacing:-.3px}.hero-card span{font-size:15px;color:var(--mut);max-width:460px}
 .hero-card .hero-go{margin-top:8px;background:linear-gradient(135deg,#e5174f,#ff5a4d);color:#fff;font-weight:700;font-size:15px;padding:9px 22px;border-radius:999px}
 @media(max-width:600px){.hero-card{padding:20px 16px}.hero-card b{font-size:19px}}
+@media(max-width:640px){html.fp-open header{display:none}html.fp-open #pdfed{top:0!important}}
+#inst{margin-left:auto;background:linear-gradient(135deg,#e5174f,#ff5a4d);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 14px inherit;cursor:pointer;box-shadow:0 4px 12px #e5174f55}
+#instd{position:fixed;inset:0;z-index:200;background:#101a3399;display:grid;place-items:center;padding:16px}#instd>div{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:20px 22px;box-shadow:0 20px 50px #0006}#instd h3{margin:0 0 8px}#instd ol{padding-left:20px;line-height:1.6}
 </style>
 </head><body>
 <div id="pbw"><div id="pb"></div></div>
-<header><h1 onclick="goHome()" style="cursor:pointer">YO AMO <b>EL PEDEFE</b></h1><input id="q" type="search" placeholder="Buscar herramienta…" aria-label="Buscar herramienta"></header>
+<header><h1 onclick="goHome()" style="cursor:pointer">YO AMO <b>EL PEDEFE</b></h1><button id="inst" type="button" hidden>📲 Instalar app</button><input id="q" type="search" placeholder="Buscar herramienta…" aria-label="Buscar herramienta"></header>
 <main id="main"></main>
 <footer>Todo se procesa en tu navegador. Tus archivos no se envían a ningún servidor.<br><small id="ver"></small></footer>
 <button id="up" type="button" aria-label="Subir al principio" title="Subir al principio">↑</button>
@@ -125,6 +130,7 @@ header{gap:12px 16px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="lib/ocr-engine.js"></script>
 <script>
 "use strict";
 /* ============ Utilidades ============ */
@@ -169,6 +175,7 @@ const T=[
 {id:'pdf2jpg',n:'PDF a JPG',i:'🖼️',c:'Convertir PDF',d:'Cada página como imagen JPG',k:'toimg',fmt:'jpeg',ext:'jpg',act:'Convertir a JPG',multi:1},
 {id:'pdf2png',n:'PDF a PNG',i:'🏞️',c:'Convertir PDF',d:'Cada página como imagen PNG',k:'toimg',fmt:'png',ext:'png',act:'Convertir a PNG',multi:1},
 {id:'img2pdf',n:'Imágenes a PDF',i:'📷',c:'Convertir PDF',d:'JPG, PNG, WEBP, BMP, GIF, TIFF y SVG en un solo PDF',k:'img2pdf',act:'Crear PDF',multi:1},
+{id:'ocrcam',n:'Escanear con cámara (OCR)',i:'📷',c:'Convertir PDF',d:'Haz una foto a un texto con la cámara y conviértela en texto copiable, TXT o PDF buscable',k:'ocrimg',act:'Reconocer texto',multi:1,cam:1,dz:'Arrastra fotos aquí o usa la cámara'},
 {id:'ocrimg',n:'OCR de imágenes',i:'🧾',c:'Convertir PDF',d:'Texto de imágenes: copiar, TXT o PDF con texto seleccionable',k:'ocrimg',act:'Reconocer texto',multi:1},
 {id:'pdf2txt',n:'PDF a TXT',i:'📝',c:'Convertir PDF',d:'Extrae el texto de los PDF',k:'pdf2txt',act:'Extraer texto',multi:1},
 {id:'txt2pdf',n:'TXT a PDF',i:'📄',c:'Convertir PDF',d:'Convierte texto plano en PDF',k:'txt2pdf',act:'Crear PDF'},
@@ -197,7 +204,7 @@ let S={};let uid=0;const TH={};
 
 /* ============ Espacio de trabajo ============ */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);e.target._load&&e.target._load()}}),{rootMargin:'300px'});
-function renderTool(id){const t=T.find(x=>x.id==id);(S.files||[]).forEach(f=>f.thumb&&URL.revokeObjectURL(f.thumb));S={t,files:[],pages:[],sel:new Set,res:[]};const m=$('#main');m.replaceChildren();
+function renderTool(id){camStop();const t=T.find(x=>x.id==id);(S.files||[]).forEach(f=>f.thumb&&URL.revokeObjectURL(f.thumb));S={t,files:[],pages:[],sel:new Set,res:[]};const m=$('#main');m.replaceChildren();
  const acc=t.acc?t.acc:IMGK.includes(t.k)?IMG_ACC:t.k=='txt2pdf'?'.txt,text/plain':'.pdf,application/pdf';
  const inp=H('input',{type:'file',hidden:'',accept:acc,...(t.multi?{multiple:''}:{})});
  const dz=H('label',{class:'drop',id:'dz'},H('strong',{},t.dz?t.dz:IMGK.includes(t.k)?'Arrastra tus imágenes aquí':t.k=='txt2pdf'?'Arrastra un .txt aquí (opcional)':t.multi?'Arrastra tus PDF aquí':'Arrastra tu PDF aquí'),H('br'),'o haz clic para seleccionar'+(t.multi?' varios archivos':' un archivo'),inp);
@@ -206,7 +213,7 @@ function renderTool(id){const t=T.find(x=>x.id==id);(S.files||[]).forEach(f=>f.t
  dz.ondrop=go(async e=>{e.preventDefault();dz.classList.remove('ov');await addFiles(e.dataTransfer.files)});
  const opts=H('div',{class:'opts',id:'opts'});if(O[t.k]){opts.innerHTML=typeof O[t.k]=='function'?O[t.k]():'';opts.oninput=()=>{t.k=='compress'&&updEst();t.k=='sign'&&(signMode(),SG.place&&SG.place())};if(t.k=='num')setTimeout(()=>{$('#o_pv').onclick=numPrev},0);if(t.k=='sign')setTimeout(()=>{if(MOB!='pc'&&$('#o_sm'))$('#o_sm').value='m';signMode()},0);if(t.k=='imgconv')setTimeout(webpUI,0);if(PV[t.k]){setTimeout(PV[t.k],0);opts.addEventListener('input',()=>PV[t.k]())}}
  m.append(H('div',{class:'top'},H('button',{class:'btn',onclick:goHome},'← Volver'),H('h2',{},t.i+' '+t.n),H('button',{class:'btn',onclick:()=>{renderTool(id);scrollTo(0,0)}},'Borrar y empezar de nuevo')),
-  H('p',{class:'muted'},t.d),dz,H('div',{id:'files'}),opts,H('div',{class:'bar',id:'bar'}),H('div',{class:'grid',id:'grid'}),
+  H('p',{class:'muted'},t.d),...(t.cam?[camUI()]:[]),dz,H('div',{id:'files'}),opts,H('div',{class:'bar',id:'bar'}),H('div',{class:'grid',id:'grid'}),
   H('div',{id:'act'},...(t.act?[H('button',{class:'btn pri',id:'go',onclick:go(run)},t.act)]:[]),H('div',{id:'st'})),H('div',{id:'res'}));
  buildBar();renderFiles()}
 
@@ -240,6 +247,7 @@ async function addFiles(list,o={}){await wr;const t=S.t,k=t.k;list=[...list];if(
 function renderFiles(){const t=S.t,fs=$('#files');if(!fs)return;fs.replaceChildren();if(t.k=='compress')updEst();if(t.k=='sign')setTimeout(signUI,0);
  $('#dz').style.display=(S.files.length&&!t.multi)?'none':'';
  S.files.forEach((f,x)=>{const b=[];
+  if(t.k=='ocrimg')b.push(H('button',{class:'btn',title:'Girar 90°',onclick:go(()=>rotFile(f))},'↻ Girar'));
   if(IMGK.includes(t.k))b.push(H('button',{class:'btn',onclick:()=>{if(x>0){[S.files[x-1],S.files[x]]=[S.files[x],S.files[x-1]];renderFiles()}}},'▲'),H('button',{class:'btn',onclick:()=>{if(x<S.files.length-1){[S.files[x+1],S.files[x]]=[S.files[x],S.files[x+1]];renderFiles()}}},'▼'));
   b.push(H('button',{class:'btn',onclick:()=>{const rm=S.files.splice(x,1)[0];if(rm.thumb)URL.revokeObjectURL(rm.thumb);S.pages=S.pages.filter(p=>p.f!=f.uid);renderFiles();renderPages()}},'✕ Quitar'));
   fs.append(H('div',{class:'row'},...(f.thumb?[H('img',{src:f.thumb,class:'tn',alt:''})]:[]),H('span',{},f.name+' · '+kb(f.size)+(f.n?' · '+f.n+' pág.':'')),H('div',{},...b)))})}
@@ -754,10 +762,25 @@ function mobInit(){const o=$('#m_open');if(!o||o._i)return;o._i=1;
  $('#m_in').onchange=go(async()=>{const f=$('#m_in').files[0];$('#m_in').value='';if(!f)return;const u=new Uint8Array(await f.arrayBuffer());
   if(!padesCheck(u))throw new Error('Este PDF no contiene una firma PAdES reconocible. No se muestra como firmado.');
   setRes([{name:f.name,blob:pdfBlob(u),note:'Firma PAdES detectada (estructura verificada: ByteRange y contenedor CMS) · la validez criptográfica y del certificado NO se comprueba aquí: valídala en Adobe Acrobat o en valide.redsara.es'}])})}
+
+/* ============ Instalar como aplicación (PWA) y funcionamiento sin conexión ============ */
+{const bt=$('#inst'),standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;let dp=null;
+ const show=()=>{bt.hidden=standalone()||!(dp||MOB!='pc')};
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
+ addEventListener('appinstalled',()=>{dp=null;bt.hidden=true});
+ const dlg=(h)=>{const d=H('div',{id:'instd',onclick:e=>{if(e.target===d)d.remove()}});d.innerHTML='<div>'+h+'<p style="text-align:right;margin:12px 0 0"><button class="btn pri" type="button">Entendido</button></p></div>';d.querySelector('button').onclick=()=>d.remove();document.body.append(d)};
+ bt.onclick=async()=>{
+  if(dp){dp.prompt();try{await dp.userChoice}catch(e){}dp=null;show();return}
+  if(!/^https?:$/.test(location.protocol))return dlg('<h3>📲 Instalar la app</h3><p>Para instalarla, abre esta página desde su dirección web (https). Desde un archivo local el navegador no permite instalarla.</p>');
+  if(MOB=='ios')return dlg('<h3>📲 Instalar en iPhone / iPad</h3><ol><li>Abre esta página en <b>Safari</b>.</li><li>Pulsa <b>Compartir</b> (el cuadrado con la flecha ⬆).</li><li>Elige <b>«Añadir a pantalla de inicio»</b>.</li><li>Pulsa <b>Añadir</b>.</li></ol>');
+  dlg('<h3>📲 Instalar en Android</h3><ol><li>Abre el menú del navegador (<b>⋮</b>).</li><li>Elige <b>«Instalar aplicación»</b> o <b>«Añadir a la pantalla de inicio»</b>.</li><li>Confirma.</li></ol><p class="muted">Si no aparece la opción, abre la página en Chrome.</p>')};
+ show();
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 /* ============ Versión (fuente única: el primer elemento del historial) ============ */
 /* Criterio: MAYOR = cambio incompatible · MENOR = herramienta o función nueva · PARCHE = corrección.
    Al modificar el proyecto, añade una entrada AL PRINCIPIO de CHANGELOG: el pie de página y la versión interna salen de ahí. */
 const CHANGELOG=[
+ ['1.10.0','App instalable (PWA, también sin conexión). OCR mucho más preciso (modelos best, corrección de sombras y contraste, enderezado y giro automático, modo máxima precisión). Escaneo con cámara a OCR. Editor PDF usable con el dedo (arrastrar, pellizcar, editar texto al tocar)'],
  ['1.9.0','Editor PDF avanzado destacado y centrado al inicio. Firma: nuevo método con la app AutoFirma del móvil (detecta iOS/Android, abre la app o la tienda), se quita @firma móvil, botón «Firmar» en la alternativa y sin explicación en AutoFirma de ordenador'],
  ['1.8.0','Editor PDF avanzado integrado (texto, imágenes, anotaciones, formularios, firma visual, OCR, páginas, conversión, compresión, cifrado AES-256, proyectos .pedefe e historial). pdf-lib y JSZip pasan a la carpeta vendor/ (funcionan sin conexión)'],
  ['1.7.1','Firma: método móvil preseleccionado en iOS/Android y más visible en el buscador'],
@@ -834,27 +857,30 @@ const afirmaFont=()=>{const t=tsGet('sg'),c=t.rgb.map(v=>v*255),n=Object.entries
  return['layer2FontSize='+t.z,'layer2FontFamily='+{Courier:0,Helvetica:1,Times:2}[t.fam],'layer2FontStyle='+((t.b?1:0)+(t.i?2:0)),'layer2FontColor='+n]};
 
 /* ============ OCR PDF (Tesseract.js, capa de texto invisible sobre el original) ============ */
-const TESS_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const OPTSEL=`<label>Precisión<select id="o_pr"><option value="fast">Rápida</option><option value="normal" selected>Normal (recomendada)</option><option value="max">Máxima (más lenta: prueba dos variantes de la imagen)</option></select></label>
+<label>Tipo de original<select id="o_ty"><option value="doc" selected>Documento escaneado o PDF</option><option value="photo">Foto con cámara (sombras, inclinación)</option></select></label>`;
+const ocrLog=(w)=>w&&w.__best?'modelos de idioma de máxima precisión':'modelos de idioma estándar';
 O.ocr=()=>`<label>Idioma de reconocimiento<select id="o_lg"><option value="spa+eng" selected>Español + inglés</option><option value="spa">Español</option><option value="eng">Inglés</option><option value="fra">Francés</option><option value="deu">Alemán</option><option value="ita">Italiano</option><option value="por">Portugués</option><option value="cat">Catalán</option></select></label>
-<label>Resolución de lectura<select id="o_dp"><option value="150">150 ppp (rápido)</option><option value="200" selected>200 ppp</option><option value="300">300 ppp (más preciso, lento)</option></select></label>
+<label>Resolución de lectura<select id="o_dp"><option value="150">150 ppp (rápido)</option><option value="200">200 ppp</option><option value="300" selected>300 ppp (más preciso)</option></select></label>
+${OPTSEL}
 <label><span><input type="checkbox" id="o_fo"> Forzar OCR también en páginas que ya tienen texto</span></label>
-<p class="muted" style="grid-column:1/-1">Se reconocen las páginas sin texto (escaneadas). El PDF original se conserva intacto y se le añade una capa de texto invisible, seleccionable y buscable. La primera vez se descargan el motor y el idioma (unos MB) desde un CDN público; <b>tu documento no sale del navegador</b>. Solo idiomas con alfabeto latino.</p>`;
-X.ocr=async()=>{const T=await lib(TESS_URL,'Tesseract'),F=S.files[0],lang=$('#o_lg').value,dpi=+$('#o_dp').value,force=$('#o_fo').checked,todo=[];
+<p class="muted" style="grid-column:1/-1">Antes de leer, cada página se prepara (corrige sombras y contraste y la endereza si está inclinada). Se reconocen las páginas sin texto (escaneadas). El PDF original se conserva intacto y se le añade una capa de texto invisible, seleccionable y buscable. La primera vez se descargan el motor y el idioma (unos MB) desde un CDN público; <b>tu documento no sale del navegador</b>. Solo idiomas con alfabeto latino.</p>`;
+X.ocr=async()=>{const F=S.files[0],lang=$('#o_lg').value,dpi=+$('#o_dp').value,prec=$('#o_pr').value,mode=$('#o_ty').value,force=$('#o_fo').checked,todo=[];
  const d=await D.load(F.bytes,{ignoreEncryption:true,updateMetadata:false}),ft=await d.embedFont(SF.Helvetica),pgs=d.getPages();
  for(let i=1;i<=F.n;i++){const tc=await(await F.doc.getPage(i)).getTextContent();if(force||tc.items.reduce((a,s)=>a+s.str.trim().length,0)<15)todo.push(i)}
  if(!todo.length)throw new Error('No se han detectado páginas escaneadas: todas contienen texto. Marca «Forzar OCR» si quieres reconocerlas igualmente.');
  let done=0,nw=0,conf=0,skip=0;$('#st').textContent='Preparando el motor OCR (primera vez: descarga del idioma)…';
- const w=await T.createWorker(lang,1,{logger:m=>{if(m.status=='recognizing text')prog((done+m.progress)/todo.length,`OCR: página ${todo[Math.min(done,todo.length-1)]} (${done+1} de ${todo.length}) · ${Math.round(m.progress*100)}%`)}});
+ const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,(done+m.progress)/todo.length),`OCR: página ${todo[Math.min(done,todo.length-1)]} (${done+1} de ${todo.length}) · ${Math.round(m.progress*100)}%`)},3);
  try{for(const i of todo){const p=await F.doc.getPage(i);if(p.rotate){skip++;done++;continue}
-   const s=dpi/72,c=await pageCv(p,s),{data}=await w.recognize(c,{},{blocks:true}),[,,,top]=p.view,[x0]=p.view,pg=pgs[i-1];
-   const words=data.words||(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(q=>q.lines.flatMap(l=>l.words)));
+   const s=dpi/72,c=await pageCv(p,s),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,autoRotate:false}),[,,,top]=p.view,[x0]=p.view,pg=pgs[i-1];
+   const words=data.words;
    pg.pushOperators(PDFLib.pushGraphicsState(),PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible));
    for(const wd of words){const t=clean(wd.text||'').trim();if(!t)continue;const b=wd.bbox,wp=(b.x1-b.x0)/s,hp=(b.y1-b.y0)/s,w1=ft.widthOfTextAtSize(t,1);
     pg.drawText(t+' ',{x:b.x0/s+x0,y:top-b.y1/s+hp*.2,size:Math.max(2,Math.min(wp/w1,hp*1.1)),font:ft});nw++}
-   pg.pushOperators(PDFLib.popGraphicsState());conf+=data.confidence||0;done++;prog(done/todo.length,`Página ${i} reconocida (${done} de ${todo.length})`);c.width=c.height=0;await tick()}
+   pg.pushOperators(PDFLib.popGraphicsState());conf+=data.conf||0;done++;prog(done/todo.length,`Página ${i} reconocida (${done} de ${todo.length})`);c.width=c.height=0;await tick()}
  }finally{await w.terminate()}
  if(!nw)throw new Error('El OCR no reconoció texto en las páginas procesadas. Prueba con más resolución o con otro idioma.');
- setRes([{name:base(F.name)+'_ocr.pdf',blob:pdfBlob(await d.save()),page:todo[0],note:`${todo.length-skip} página(s) reconocidas · ${nw} palabras · confianza media ${Math.round(conf/Math.max(1,todo.length-skip))}% · idioma ${lang}${skip?` · ${skip} omitida(s) por estar rotadas`:''} · original conservado + capa de texto invisible`}])};
+ setRes([{name:base(F.name)+'_ocr.pdf',blob:pdfBlob(await d.save()),page:todo[0],note:`${todo.length-skip} página(s) reconocidas · ${nw} palabras · confianza media ${Math.round(conf/Math.max(1,todo.length-skip))}% · idioma ${lang} (${ocrLog(w)})${skip?` · ${skip} omitida(s) por estar rotadas`:''} · original conservado + capa de texto invisible`}])};
 
 
 /* ============ Firma en iOS/Android ============ */
@@ -1012,27 +1038,26 @@ X.img2pdf=async()=>{const o=pgOpts(),q=+$('#o_q').value,d=await D.create(),nt=ne
 
 /* ---------- OCR de imágenes ---------- */
 const LANGSEL=O.ocr().match(/<label>Idioma.*?<\/label>/s)[0];
-O.ocrimg=()=>LANGSEL+`<p class="muted" style="grid-column:1/-1">Para el PDF con texto seleccionable se usan estas opciones de página:</p>`+PAGEOPT+
- `<p class="muted" style="grid-column:1/-1">Reconoce el texto en el navegador con Tesseract.js (la primera vez descarga el motor y el idioma; <b>tus imágenes no salen de tu equipo</b>). Acepta los mismos formatos que «Imágenes a PDF». Solo alfabeto latino.</p>`;
+O.ocrimg=()=>LANGSEL+OPTSEL.replace('<option value="doc" selected>','<option value="doc">').replace('<option value="photo">','<option value="photo" selected>')+`<p class="muted" style="grid-column:1/-1">Para el PDF con texto seleccionable se usan estas opciones de página:</p>`+PAGEOPT+
+ `<p class="muted" style="grid-column:1/-1">Antes de leer, la imagen se prepara (quita sombras, ajusta contraste, la endereza y prueba girarla si no se lee). Reconoce el texto en el navegador con Tesseract.js (la primera vez descarga el motor y el idioma; <b>tus imágenes no salen de tu equipo</b>). Acepta los mismos formatos que «Imágenes a PDF». Solo alfabeto latino.</p>`;
 const OC={};
 function invisText(pg,ft,words,L,it){pg.pushOperators(PDFLib.pushGraphicsState(),PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible));
  const ws=L.w/it.w,hs=L.h/it.h;
  for(const wd of words){const t=clean(wd.text||'').trim();if(!t)continue;const b=wd.bbox,wp=(b.x1-b.x0)*ws,hp=(b.y1-b.y0)*hs,w1=ft.widthOfTextAtSize(t,1);
   pg.drawText(t+' ',{x:L.x+b.x0*ws,y:L.y+L.h-b.y1*hs+hp*.2,size:Math.max(2,Math.min(wp/w1,hp*1.1)),font:ft})}
  pg.pushOperators(PDFLib.popGraphicsState())}
-X.ocrimg=async()=>{const T=await lib(TESS_URL,'Tesseract'),lang=$('#o_lg').value,tot=S.files.length,rs=[];let k=0;
+X.ocrimg=async()=>{const lang=$('#o_lg').value,prec=$('#o_pr').value,mode=$('#o_ty').value,tot=S.files.length,rs=[];let k=0;
  $('#st').textContent='Preparando el motor OCR (primera vez: descarga del idioma)…';
- const w=await T.createWorker(lang,1,{logger:m=>{if(m.status=='recognizing text')prog((k+m.progress)/tot,`OCR: imagen ${Math.min(k+1,tot)} de ${tot} · ${Math.round(m.progress*100)}%`)}});
+ const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,(k+m.progress)/tot),`OCR: imagen ${Math.min(k+1,tot)} de ${tot} · ${Math.round(m.progress*100)}%`)},3);
  try{for(let i=0;i<tot;i++){k=i;const f=S.files[i];let its;try{its=await loadImgs(f)}catch(e){throw new Error(`«${f.name}»: ${e.message}`)}
-   for(let j=0;j<its.length;j++){const it=its[j],s=Math.max(1,Math.min(3,1600/Math.max(it.w,it.h))),c=itCanvas(it,s),{data}=await w.recognize(c,{},{blocks:true});
-    const words=((data.words||(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(q=>q.lines.flatMap(l=>l.words)))).map(x=>({text:x.text,bbox:{x0:x.bbox.x0/s,y0:x.bbox.y0/s,x1:x.bbox.x1/s,y1:x.bbox.y1/s}})));
-    rs.push({fi:i,j,name:it.name,w:it.w,h:it.h,words,text:(data.text||'').trim(),conf:data.confidence||0});c.width=c.height=0;it.bm&&it.bm.close()}
+   for(let j=0;j<its.length;j++){const it=its[j],c=itCanvas(it,1),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,minLong:2200,autoRotate:true}),words=data.words.map(x=>({text:x.text,bbox:x.bbox}));
+    rs.push({fi:i,j,name:it.name,w:it.w,h:it.h,words,text:PedefeOCR.tidy(data.text),conf:data.conf||0,rot:data.rot||0,ang:data.angle||0});c.width=c.height=0;it.bm&&it.bm.close()}
    await tick()}
  }finally{await w.terminate()}
- OC.rs=rs;OC.lang=lang;const multi=rs.length>1,txt=rs.map(r=>(multi?`=== ${r.name} ===\n`:'')+r.text).join('\n\n');OC.txt=txt;
+ OC.rs=rs;OC.lang=lang;OC.best=ocrLog(w);const multi=rs.length>1,txt=rs.map(r=>(multi?`=== ${r.name} ===\n`:'')+r.text).join('\n\n');OC.txt=txt;
  let p=$('#otp');if(!p){p=H('div',{id:'otp'});$('#act').after(p)}p.replaceChildren(H('h2',{},'Texto reconocido'),
   H('textarea',{id:'otx',readOnly:true,rows:12,style:'width:100%;padding:12px;border:1px solid var(--ln);border-radius:12px;font:15px/1.5 inherit;resize:vertical'}),
-  H('p',{class:'muted',id:'oti'},`${rs.length} imagen(es) · ${txt.split(/\s+/).filter(Boolean).length} palabras · confianza media ${Math.round(rs.reduce((a,r)=>a+r.conf,0)/rs.length)}%`),
+  H('p',{class:'muted',id:'oti'},`${rs.length} imagen(es) · ${txt.split(/\s+/).filter(Boolean).length} palabras · confianza media ${Math.round(rs.reduce((a,r)=>a+r.conf,0)/rs.length)}% · ${OC.best}${rs.some(r=>r.rot)?' · se giró automáticamente la imagen para leerla':''}`),
   H('div',{class:'bar'},H('button',{class:'btn',onclick:go(ocrCopy)},'📋 Copiar'),H('button',{class:'btn',onclick:()=>dl(new Blob([OC.txt],{type:'text/plain;charset=utf-8'}),base(S.files[0].name)+'.txt')},'⬇ Descargar TXT'),H('button',{class:'btn pri',onclick:go(ocrPdf)},'📄 Crear PDF con texto seleccionable')));
  $('#otx').value=txt||'(No se reconoció texto)';if(!txt)err(new Error('El OCR no reconoció texto. Prueba con otra imagen o idioma.'));p.scrollIntoView({behavior:'smooth'})};
 async function ocrCopy(){const t=OC.txt||'';try{await navigator.clipboard.writeText(t)}catch(e){const a=$('#otx');a.select();if(!document.execCommand('copy'))throw new Error('No se pudo copiar: selecciona el texto y cópialo manualmente.')}$('#oti').textContent='✓ Texto copiado al portapapeles'}
@@ -1041,6 +1066,29 @@ async function ocrPdf(){if(!OC.rs||!OC.rs.length)throw new Error('Primero recono
  for(const r of OC.rs){const f=S.files[r.fi];cache[r.fi]??=await loadImgs(f);const it=cache[r.fi][r.j],im=await embedItem(d,it,.92),L=layout(it.lw,it.lh,o),pg=d.addPage([L.W,L.H]);putImg(pg,im,L);invisText(pg,ft,r.words,L,it);n++;prog(n/OC.rs.length,`Página ${n} de ${OC.rs.length}…`);await tick()}
  setRes([{name:(S.files.length==1?base(S.files[0].name):'imagenes')+'_ocr.pdf',blob:pdfBlob(await d.save()),note:`${n} página(s) · imagen original + capa de texto invisible, seleccionable y buscable · idioma ${OC.lang}`}])}
 
+
+
+/* ============ Escáner con cámara (foto de un texto → OCR) ============ */
+let CAM=null,camN=0;
+async function rotFile(f){const bm=await createImageBitmap(new Blob([f.bytes],{type:f.type||'image/jpeg'})),c=document.createElement('canvas');c.width=bm.height;c.height=bm.width;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(Math.PI/2);x.drawImage(bm,-bm.width/2,-bm.height/2);bm.close&&bm.close();
+ const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));c.width=c.height=0;f.bytes=await b.arrayBuffer();f.type='image/jpeg';f.size=b.size;if(f.thumb)URL.revokeObjectURL(f.thumb);f.thumb=URL.createObjectURL(b);renderFiles()}
+function camStop(){if(CAM){CAM.getTracks().forEach(t=>t.stop());CAM=null}const w=$('#camw');if(w)w.hidden=true;const b=$('#cam_on');if(b)b.hidden=false}
+function camUI(){
+ const sys=H('input',{type:'file',accept:'image/*',capture:'environment',hidden:''});sys.onchange=go(async()=>{await addFiles(sys.files);sys.value=''});
+ const vid=H('video',{id:'camv',playsinline:'',muted:'',autoplay:'',style:'width:100%;max-height:62vh;background:#000;border-radius:14px;object-fit:contain'});
+ const wrap=H('div',{id:'camw',hidden:'',style:'margin:10px 0'},vid,
+  H('div',{class:'bar',style:'justify-content:center'},
+   H('button',{class:'btn pri',type:'button',style:'min-height:48px;font-size:16px',onclick:go(async()=>{if(!CAM||!vid.videoWidth)throw new Error('La cámara aún no está lista.');const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d').drawImage(vid,0,0);
+     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));c.width=c.height=0;await addFiles([new File([b],`escaneo-${++camN}.jpg`,{type:'image/jpeg'})]);$('#cam_n').textContent=`✓ ${camN} foto(s) añadida(s). Puedes hacer más o pulsar «Reconocer texto».`})},'📸 Capturar'),
+   H('button',{class:'btn',type:'button',onclick:camStop},'Cerrar cámara')),
+  H('p',{class:'muted',id:'cam_n',style:'text-align:center'},'Encuadra el texto, con buena luz y sin reflejos, y pulsa Capturar.'));
+ const on=H('button',{class:'btn pri',type:'button',id:'cam_on',style:'min-height:46px',onclick:go(async()=>{
+   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este navegador no permite abrir la cámara desde la página (requiere https). Usa «Hacer foto con la cámara del móvil».');
+   try{CAM=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false})}
+   catch(e){throw new Error(e&&e.name=='NotAllowedError'?'Has denegado el permiso de la cámara. Actívalo en los ajustes del navegador o usa «Hacer foto con la cámara del móvil».':'No se pudo abrir la cámara: '+(e&&e.message||e))}
+   vid.srcObject=CAM;await vid.play().catch(()=>{});wrap.hidden=false;on.hidden=true;wrap.scrollIntoView({behavior:'smooth',block:'center'})})},'📷 Abrir cámara');
+ return H('div',{class:'camp'},H('div',{class:'bar'},on,H('label',{class:'btn',style:'cursor:pointer;min-height:46px'},'📸 Hacer foto con la cámara del móvil',sys)),wrap)}
+addEventListener('pagehide',camStop);
 
 /* ============ Conversor multimedia: imágenes y audio (solo lo que funciona y se ha probado) ============ */
 /* Vídeo, MP3/AAC/OGG/M4A de salida: descartados (requieren FFmpeg.wasm ≈31 MB, muy lento, sin multihilo desde un archivo local; no probable aquí). */
@@ -1141,15 +1189,15 @@ X.audioconv=async()=>{const fmt=$('#o_af').value,bits=+$('#o_ab').value,tr=+$('#
 /* ============ Reorganización de la página principal, buscador y navegación ============ */
 const CATS=[['a','DE CUALQUIER FORMATO A PDF','📥','A PDF'],['b','DE PDF A OTROS FORMATOS','📤','De PDF'],['c','EDITAR Y ORGANIZAR PDF','✏️','Editar'],['d','FIRMAR Y PROTEGER','🔐','Firmar'],['e','OCR Y RECONOCIMIENTO','🔎','OCR'],['f','CONVERSOR MULTIMEDIA','🎞️','Multimedia']];
 const CATMAP={editor:'c',img2pdf:'a',docx2pdf:'a',xlsx2pdf:'a',txt2pdf:'a',pdf2jpg:'b',pdf2png:'b',pdf2txt:'b',pdf2docx:'b',pdf2xlsx:'b',pdf2pptx:'b',
- merge:'c',split:'c',extract:'c',delete:'c',reorder:'c',rotate:'c',dup:'c',insert:'c',blank:'c',organize:'c',compress:'c',wm:'c',num:'c',meta:'c',view:'c',protect:'d',sign:'d',ocr:'e',ocrimg:'e',imgconv:'f',audioconv:'f'};
+ merge:'c',split:'c',extract:'c',delete:'c',reorder:'c',rotate:'c',dup:'c',insert:'c',blank:'c',organize:'c',compress:'c',wm:'c',num:'c',meta:'c',view:'c',protect:'d',sign:'d',ocr:'e',ocrimg:'e',ocrcam:'e',imgconv:'f',audioconv:'f'};
 T.push({id:'imgconv',n:'Conversor de imágenes',i:'🎨',d:'JPG, PNG, WEBP, BMP y TIFF entre sí (también desde SVG y GIF)',k:'imgconv',act:'Convertir',multi:1},
  {id:'audioconv',n:'Conversor de audio',i:'🎧',d:'MP3, WAV, OGG, FLAC, AAC y M4A a WAV o FLAC',k:'audioconv',act:'Convertir',multi:1,acc:AUD_ACC,dz:'Arrastra tus audios aquí'});
 T.unshift({id:'editor',n:'Editor PDF avanzado',i:'🛠️',d:'Edita el documento como en Acrobat: texto, imágenes, anotaciones, formularios, firma, OCR, páginas y más',k:'editor'});
 T.forEach(t=>{const c=CATS.find(x=>x[0]==CATMAP[t.id]);if(!c)throw new Error('Herramienta sin categoría: '+t.id);t.c=c[1]});
-const KW={editor:'editar editor acrobat texto escribir imagen anotar anotacion resaltar subrayar tachar nota comentario formulario campo firmar firma dibujar forma flecha enlace sello encabezado pie ocr comprimir proteger contrasena paginas organizar proyecto',img2pdf:'jpg jpeg png webp bmp gif tiff tif svg foto imagen',docx2pdf:'word doc docx documento',xlsx2pdf:'excel xls xlsx csv hoja calculo',txt2pdf:'texto txt',pdf2jpg:'imagen jpg jpeg',pdf2png:'imagen png',pdf2txt:'texto txt extraer',pdf2docx:'word doc docx',pdf2xlsx:'excel xlsx tablas',pdf2pptx:'powerpoint ppt pptx diapositivas',
+const KW={ocrcam:'camara escanear escaner foto movil texto leer ocr',editor:'editar editor acrobat texto escribir imagen anotar anotacion resaltar subrayar tachar nota comentario formulario campo firmar firma dibujar forma flecha enlace sello encabezado pie ocr comprimir proteger contrasena paginas organizar proyecto',img2pdf:'jpg jpeg png webp bmp gif tiff tif svg foto imagen',docx2pdf:'word doc docx documento',xlsx2pdf:'excel xls xlsx csv hoja calculo',txt2pdf:'texto txt',pdf2jpg:'imagen jpg jpeg',pdf2png:'imagen png',pdf2txt:'texto txt extraer',pdf2docx:'word doc docx',pdf2xlsx:'excel xlsx tablas',pdf2pptx:'powerpoint ppt pptx diapositivas',
  merge:'combinar juntar',split:'separar partir',extract:'sacar paginas',delete:'borrar quitar paginas',reorder:'ordenar mover',rotate:'girar',compress:'reducir tamano peso',wm:'sello watermark',num:'paginar numeracion',meta:'titulo autor propiedades',view:'visor ver abrir',protect:'cifrar clave password contrasena',sign:'firma electronica autofirma certificado pades dni movil iphone ios android p12 pfx',ocr:'escaneado reconocer texto',ocrimg:'foto escaner texto ocr',imgconv:'convertir cambiar formato jpg png webp bmp tiff svg',audioconv:'convertir cambiar formato mp3 wav flac ogg aac m4a sonido musica'};
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function home(){S={};const ws=norm($('#q').value.trim()).split(/\s+/).filter(Boolean),m=$('#main'),hit=t=>ws.every(w=>norm(`${t.n} ${t.d} ${KW[t.id]||''} ${t.c||''}`).includes(w));m.replaceChildren();
+function home(){camStop();S={};const ws=norm($('#q').value.trim()).split(/\s+/).filter(Boolean),m=$('#main'),hit=t=>ws.every(w=>norm(`${t.n} ${t.d} ${KW[t.id]||''} ${t.c||''}`).includes(w));m.replaceChildren();
  const ed=T.find(t=>t.id=='editor'),edOk=ed&&hit(ed);let tot=edOk?1:0;
  const secs=CATS.map(([k,name,ic])=>{const ts=T.filter(t=>t.id!='editor'&&t.c==name&&hit(t));tot+=ts.length;return[k,name,ic,ts]}).filter(s=>s[3].length);
  if(edOk)m.append(H('section',{class:'hero','aria-label':'Editor PDF avanzado'},H('button',{class:'tool hero-card',onclick:()=>openTool('editor')},H('i',{},ed.i),H('b',{},ed.n),H('span',{},ed.d),H('em',{class:'hero-go'},'Abrir el editor →'))));

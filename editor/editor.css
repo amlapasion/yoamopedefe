@@ -190,3 +190,29 @@ html.fp-open main,html.fp-open footer,html.fp-open #up{display:none!important}
 .fp .fp-home .mark{width:20px;height:20px;border-radius:6px;display:inline-grid;place-items:center;color:#fff;font-size:11px;background:linear-gradient(135deg,#e5174f,#ff7a59 60%,#ffd23f)}.fp .menubar .fp-home{font-weight:700}
 
 .fp .btn:hover,.fp .btn:focus{transform:none}.fp .btn:not(.pri):hover{box-shadow:none}
+
+/* ===== Uso táctil / móvil (v1.10.0) ===== */
+.fp .work{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.fp .obj,.fp .obj .hnd,.fp .sigpad{touch-action:none}
+.fp .work[data-tool]:not([data-tool=select]):not([data-tool=hand]) .ov{touch-action:none}
+.fp .ov,.fp .obj{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fp .obj .txt[contenteditable=true]{-webkit-user-select:text;user-select:text}
+.fp .mobonly{display:none!important}
+@media (pointer:coarse){
+ .fp .btn{height:40px;padding:0 14px}.fp .btn.sm{height:34px}
+ .fp .ibtn{width:40px;height:40px}.fp .toolbar{width:52px}.fp .toolbar .ibtn{width:44px;height:42px}
+ .fp .menubar{height:42px}.fp .menubar .mb-item{padding:10px 10px}
+ .fp .optbar{min-height:50px}
+ .fp input[type=text],.fp input[type=number],.fp input[type=password],.fp input[type=url],.fp select,.fp textarea{font-size:16px;min-height:38px}
+ .fp .obj .hnd::after{content:"";position:absolute;inset:-14px}
+ .fp .tabs .tb{padding:11px 6px}.fp .li{padding:11px 10px}
+ .fp .statusbar{height:30px}
+}
+@media (max-width:640px){
+ .fp .mobonly{display:inline-grid!important}
+ .fp .side{width:min(86vw,340px)!important;max-width:86vw}
+ .fp .fp-drop{padding:18px;margin:14px auto!important}
+ .fp .optbar{gap:10px;scrollbar-width:none}
+ .fp .menubar .docname{display:none}
+ .fp .statusbar{gap:10px;font-size:10.5px}
+}

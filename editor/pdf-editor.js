@@ -90,7 +90,25 @@
     root.append(el.menubar, el.optbar, h('div', { class: 'edbody' }, el.toolbar, el.left, el.work, el.right), el.status);
     el.work.addEventListener('scroll', onScroll, { passive: true });
     el.work.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); E.setZoom(E.S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e); } }, { passive: false });
-    el.work.addEventListener('pointerdown', (e) => { if (e.target === el.work || e.target.classList.contains('pages')) { E.select(null); } });
+    el.work.addEventListener('pointerdown', (e) => { if (e.target === el.work || e.target.classList.contains('pages')) { E.select(null); } if (e.pointerType !== 'mouse') { el.right.classList.remove('mob'); el.left.classList.remove('mob'); } });
+    // pellizco con dos dedos: se escala con CSS mientras dura el gesto y se aplica el zoom real al soltar
+    (function () {
+      let g = null; const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      const pg = () => el.work.querySelector('.pages');
+      el.work.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 2 || !E.S || !pg()) return;
+        const t = e.touches, mx = (t[0].clientX + t[1].clientX) / 2, my = (t[0].clientY + t[1].clientY) / 2, r = pg().getBoundingClientRect();
+        g = { d0: dist(t), z0: E.S.zoom, s: 1, mx, my, ox: mx - r.left, oy: my - r.top };
+        pg().style.transformOrigin = g.ox + 'px ' + g.oy + 'px'; pg().style.willChange = 'transform';
+      }, { passive: true });
+      el.work.addEventListener('touchmove', (e) => {
+        if (!g || e.touches.length !== 2) return; e.preventDefault();
+        g.s = FP.clamp(dist(e.touches) / g.d0, .25 / g.z0 * .4, 8 / g.z0); pg().style.transform = 'scale(' + g.s + ')';
+      }, { passive: false });
+      const end = () => { if (!g) return; const k = g; g = null; const q = pg(); if (q) { q.style.transform = ''; q.style.transformOrigin = ''; q.style.willChange = ''; } if (Math.abs(k.s - 1) > .03) E.setZoom(k.z0 * k.s, { clientX: k.mx, clientY: k.my }); };
+      el.work.addEventListener('touchend', (e) => { if (e.touches.length < 2) end(); }, { passive: true });
+      el.work.addEventListener('touchcancel', end, { passive: true });
+    })();
     E.leftTab = 'pages'; E.rightTab = 'props';
     renderEmpty();
   }
@@ -98,7 +116,7 @@
     el.work.innerHTML = '';
     const dz = h('div', { class: 'fp-drop', style: { margin: '60px auto', maxWidth: '560px' } }, icon('pdf'), h('h3', null, 'Abre un PDF para empezar'),
       h('div', { class: 'fp-muted' }, 'Arrastra un PDF aquí, o crea un documento en blanco. También puedes soltar imágenes para convertirlas a PDF.'),
-      h('div', { style: { marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'center' } },
+      h('div', { style: { marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } },
         h('button', { class: 'btn pri', onclick: () => E.openDialog() }, icon('folder', 's'), 'Abrir PDF'),
         h('button', { class: 'btn', onclick: () => E.newBlank() }, icon('plus', 's'), 'PDF en blanco'),
         h('button', { class: 'btn', onclick: async () => { const f = await FP.pickFiles('.pedefe,.fpdf'); if (f[0]) E.openProject(f[0]); } }, icon('save', 's'), 'Abrir proyecto')));
@@ -558,7 +576,13 @@
       }
       E.select(null); return;
     }
-    if ((tool === 'edittext' || tool === 'pdfimg') && E.hoverBoxes && E.hoverBoxes.pid === p.id) { const hb = e.target.closest('[data-hb]'); if (hb) { e.preventDefault(); return tool === 'edittext' ? replaceTextItem(p, E.hoverBoxes.list[+hb.dataset.hb]) : pdfImageMenu(e, p, E.hoverBoxes.list[+hb.dataset.hb]); } return; }
+    if (tool === 'edittext' || tool === 'pdfimg') {
+      const hit = () => { const L = E.hoverBoxes.list, tol = e.pointerType === 'mouse' ? 0 : 6; let best = -1, ba = 1e18;
+        L.forEach((b, i) => { if (pt.x >= b.x - tol && pt.x <= b.x + b.w + tol && pt.y >= b.y - tol && pt.y <= b.y + b.h + tol) { const a = b.w * b.h; if (a < ba) { ba = a; best = i; } } }); return best; };
+      const go = () => { const i = hit(); if (i < 0) return; return tool === 'edittext' ? replaceTextItem(p, E.hoverBoxes.list[i]) : pdfImageMenu(e, p, E.hoverBoxes.list[i]); };
+      if (E.hoverBoxes && E.hoverBoxes.pid === p.id && E.hoverBoxes.tool === tool) { e.preventDefault(); return go(); }
+      return onHover(e, box).then(() => { if (E.tool === tool && E.hoverBoxes && E.hoverBoxes.pid === p.id) go(); });
+    }
     e.preventDefault(); ov.setPointerCapture(e.pointerId);
     if (tool === 'text') { const o = newObj(p, { type: 'text', x: pt.x, y: pt.y - D.size * .6, text: 'Texto', font: D.font, size: D.size, color: D.color, bold: D.bold, italic: D.italic, underline: D.underline, align: D.align, opacity: D.opacity }, 'Añadir texto'); E.editing = o.id; E.redrawPage(p); E.setTool('select'); return; }
     if (tool === 'note') { E.setTool('select'); const o = newObj(p, { type: 'note', x: pt.x - 11, y: pt.y - 11, text: '', color: '#ffd84d', author: '' }, 'Nota'); editNote(o, true); return; }
@@ -614,8 +638,8 @@
     const s0 = E.clientToBase(box, p, e); let last = s0, moved = false; const before = snap();
     const linked = o.link ? p.objs.find(x => x.id === o.link) : null;
     const mv = (ev) => { const c = E.clientToBase(box, p, ev); const dx = c.x - last.x, dy = c.y - last.y; if (!moved && Math.hypot(c.x - s0.x, c.y - s0.y) < 2) return; moved = true; moveObj(o, dx, dy); if (linked) moveObj(linked, dx, dy); last = c; E.redrawPage(p); };
-    const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); if (moved) { E.hist.push({ label: 'Mover', s: before }); E.redo = []; E.changed(); E.renderProps(); } };
-    ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up);
+    const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', up); if (moved) { E.hist.push({ label: 'Mover', s: before }); E.redo = []; E.changed(); E.renderProps(); } };
+    ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
   }
   function startResize(e, box, p, o, hk) {
     e.preventDefault(); e.stopPropagation(); const ov = e.currentTarget; ov.setPointerCapture(e.pointerId); const before = snap();
@@ -634,8 +658,8 @@
       else { o.x = x0; o.y = y0; o.w = x1 - x0; o.h = y1 - y0; }
       E.redrawPage(p);
     };
-    const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); if (changed) { E.hist.push({ label: 'Redimensionar', s: before }); E.redo = []; E.changed(); E.renderProps(); } };
-    ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up);
+    const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', up); if (changed) { E.hist.push({ label: 'Redimensionar', s: before }); E.redo = []; E.changed(); E.renderProps(); } };
+    ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
   }
   function startEdit(d, o, fresh) {
     const t = d.querySelector('.txt'); if (!t || t.isContentEditable) return;
@@ -797,12 +821,12 @@
     if (t === 'image') { const f = await FP.pickFiles('image/*,.tif,.tiff,.svg'); if (!f[0]) return; E.pending = { asset: await E.addAsset(f[0]) }; t = 'placeimg'; FP.toast('Haz clic en la página para colocar la imagen, o arrastra para definir su tamaño.'); }
     if (t === 'sign') { const a = await signatureDialog(); if (!a) return; E.pending = { asset: a, sig: true }; t = 'placeimg'; FP.toast('Haz clic donde quieras colocar la firma (Mayús: colocar varias).'); }
     const prevHover = E.hoverBoxes && E.page(E.hoverBoxes.pid); E.hoverBoxes = null; if (prevHover) E.redrawPage(prevHover);
-    E.tool = t;
+    E.tool = t; el.work.dataset.tool = t;
     FP.$$('[data-tool]', el.toolbar).forEach(b => b.classList.toggle('on', b.dataset.tool === t || (t === 'placeimg' && (E.pending && E.pending.sig ? b.dataset.tool === 'sign' : b.dataset.tool === 'image'))));
     const cur = { hand: 'grab', select: 'default', text: 'text', note: 'copy' }[t] || 'crosshair';
     FP.$$('.ov:not(.stl)', el.work).forEach(o => o.style.cursor = cur);
-    if (t === 'edittext') FP.toast('Pasa el ratón sobre el texto y haz clic en el fragmento a sustituir.');
-    if (t === 'pdfimg') FP.toast('Pasa el ratón sobre la página para ver las imágenes detectadas.');
+    if (t === 'edittext') FP.toast(FP.coarse ? 'Toca el fragmento de texto que quieras sustituir.' : 'Pasa el ratón sobre el texto y haz clic en el fragmento a sustituir.');
+    if (t === 'pdfimg') FP.toast(FP.coarse ? 'Toca una imagen de la página para trabajar con ella.' : 'Pasa el ratón sobre la página para ver las imágenes detectadas.');
     renderOptbar();
   };
   function renderOptbar() {
@@ -847,7 +871,8 @@
       h('button', { class: 'ibtn', 'data-tip': 'Ajustar a la página', onclick: () => E.fit('page') }, icon('fit')), h('button', { class: 'ibtn', 'data-tip': 'Ajustar al ancho', onclick: () => E.fit('width') }, icon('fitw')),
       h('button', { class: 'ibtn', 'data-tip': 'Organizar páginas', onclick: () => E.setMode(E.mode === 'organize' ? 'view' : 'organize') }, icon('grid')),
       h('button', { class: 'ibtn', 'data-tip': 'Pantalla completa', onclick: () => E.fullscreen() }, icon('full')),
-      h('button', { class: 'ibtn mobonly', 'data-tip': 'Paneles', onclick: () => { el.right.classList.toggle('mob'); } }, icon('menu')));
+      h('button', { class: 'ibtn mobonly', 'data-tip': 'Miniaturas y marcadores', onclick: () => { el.right.classList.remove('mob'); el.left.classList.toggle('mob'); } }, icon('grid')),
+      h('button', { class: 'ibtn mobonly', 'data-tip': 'Propiedades', onclick: () => { el.left.classList.remove('mob'); el.right.classList.toggle('mob'); } }, icon('menu')));
   }
   function updateStatus() {
     if (!E.S || !el.status) return; const p = E.curPage(); if (!p) { el.status.textContent = 'Documento vacío'; return; } const d = E.dims(p);

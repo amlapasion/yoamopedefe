@@ -1,4 +1,4 @@
-# YO AMO EL PEDEFE 1.9.0
+# YO AMO EL PEDEFE 1.10.0
 
 Herramientas PDF gratis en el navegador, con un **Editor PDF avanzado integrado** (procedente de FOTOPEA). Todo se procesa en tu equipo.
 
@@ -57,3 +57,9 @@ vendor/pdfjs/         PDF.js 6.2 del editor, con globales renombrados (FPpdfjsLi
 - **Navegación:** la marca de FOTOPEA se sustituye por el botón «Herramientas».
 - **«Abrir en el editor de imágenes»:** pasa a ser «Exportar página actual como imagen PNG», para no depender de FOTOPEA.
 - **Datos locales:** se guardan en la base `pedefe-editor` de este navegador, separada de FOTOPEA.
+
+## Novedades 1.10.0
+- **App instalable (PWA):** `manifest.webmanifest`, `sw.js` e `icons/`. Funciona sin conexión tras la primera visita. Requiere servir la carpeta por **https** (p. ej. GitHub Pages, Netlify); desde un archivo local (`file://`) el navegador no permite instalar. Al publicar cambios, sube `VERSION` en `sw.js`.
+- **OCR (`lib/ocr-engine.js`):** modelos de idioma «best», corrección de sombras/contraste, enderezado (±15°), giro automático 90/180/270°, modo «Máxima precisión». Lo usan OCR PDF, OCR de imágenes, Escanear con cámara y el editor.
+- **Escanear con cámara (OCR):** herramienta nueva (cámara en directo o cámara del sistema; requiere https en el móvil).
+- **Editor en móvil:** gestos táctiles (arrastrar, pellizcar para zoom, editar texto al tocar), cabecera oculta, controles más grandes y paneles con botones.

@@ -505,3 +505,4 @@
   FP.mod = (e) => FP.isMac ? e.metaKey : e.ctrlKey;
   FP.inField = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
 })();
+;(function(){try{window.FP=window.FP||{};FP.coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)}catch(e){}})();

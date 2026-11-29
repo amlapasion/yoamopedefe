@@ -1,4 +1,4 @@
-# YO AMO EL PEDEFE 1.10.0
+# YO AMO EL PEDEFE 1.10.1
 
 Herramientas PDF gratis en el navegador, con un **Editor PDF avanzado integrado** (procedente de FOTOPEA). Todo se procesa en tu equipo.
 
@@ -63,3 +63,9 @@ vendor/pdfjs/         PDF.js 6.2 del editor, con globales renombrados (FPpdfjsLi
 - **OCR (`lib/ocr-engine.js`):** modelos de idioma «best», corrección de sombras/contraste, enderezado (±15°), giro automático 90/180/270°, modo «Máxima precisión». Lo usan OCR PDF, OCR de imágenes, Escanear con cámara y el editor.
 - **Escanear con cámara (OCR):** herramienta nueva (cámara en directo o cámara del sistema; requiere https en el móvil).
 - **Editor en móvil:** gestos táctiles (arrastrar, pellizcar para zoom, editar texto al tocar), cabecera oculta, controles más grandes y paneles con botones.
+
+## Cambios 1.10.1 (móvil)
+- Editor: el selector de archivos ya no descarta la elección si el móvil tarda; los menús (y submenús) responden al toque, también en iPhone/iPad.
+- OCR: línea de carga con fases, porcentaje y segundos; tiempos máximos con alternativa a los modelos estándar; menos memoria con fotos grandes (límite ~2600 px de lado largo en móvil).
+- Avisos visibles de errores inesperados (útil en móvil, sin consola).
+- `sw.js` (VERSION 1.10.1): las librerías de CDN se guardan siempre en modo CORS.

@@ -168,7 +168,7 @@
       tipEl.style.left = FP.clamp(x, 4, innerWidth - tr.width - 4) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
     }, 450);
   });
-  document.addEventListener('mousedown', () => { clearTimeout(tipT); if (tipEl) { tipEl.remove(); tipEl = null; } }, true);
+  document.addEventListener('pointerdown', () => { clearTimeout(tipT); if (tipEl) { tipEl.remove(); tipEl = null; } }, true);
 
   /* ---------- Toasts ---------- */
   FP.toast = (msg, type, ms) => {
@@ -200,7 +200,7 @@
         FP.h('div', { class: 'modal-h' }, opts.icon ? FP.icon(opts.icon) : null, opts.title || 'Editor PDF', FP.h('div', { class: 'sp' }), FP.h('button', { class: 'ibtn', 'data-tip': 'Cerrar', onclick: () => close(null) }, FP.icon('x'))),
         body, foot);
       ovl.appendChild(m);
-      ovl.addEventListener('mousedown', (e) => { if (e.target === ovl && !opts.sticky) close(null); });
+      ovl.addEventListener('pointerdown', (e) => { if (e.target === ovl && !opts.sticky) close(null); });
       const onKey = (e) => {
         if (e.key === 'Escape') { e.stopPropagation(); close(null); }
         else if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { const pri = foot.querySelector('.btn.pri'); if (pri) { e.preventDefault(); pri.click(); } }
@@ -289,7 +289,7 @@
       const chk = typeof it.checked === 'function' ? it.checked() : it.checked;
       const el = FP.h('div', { class: 'it' + (dis ? ' dis' : '') }, it.icon ? FP.icon(it.icon, 's') : (chk != null ? FP.h('span', { style: { width: '15px' } }, chk ? '✓' : '') : FP.h('span', { style: { width: '15px' } })), it.label, it.sub ? FP.h('span', { class: 'sub' }, FP.icon('chevr', 's')) : it.key ? FP.h('span', { class: 'k' }, it.key) : null);
       if (it.tip) el.title = it.tip;
-      if (it.sub) el.addEventListener('mouseenter', () => { const r = el.getBoundingClientRect(); FP.menu({ x: r.right - 2, y: r.top - 5 }, it.sub, (level || 0) + 1); });
+      if (it.sub) { const openSub = () => { const r = el.getBoundingClientRect(); FP.menu({ x: r.right - 2, y: r.top - 5 }, it.sub, (level || 0) + 1); }; el.addEventListener('mouseenter', openSub); el.addEventListener('click', (e) => { e.stopPropagation(); openSub(); }); }
       else {
         el.addEventListener('mouseenter', () => { while (openDD && openDD.length > (level || 0) + 1) openDD.pop().remove(); });
         el.addEventListener('click', (e) => { e.stopPropagation(); FP.closeMenus(); setTimeout(() => { try { const r = it.action && it.action(); if (r && r.catch) r.catch(err => FP.error(err, it.label)); } catch (err) { FP.error(err, it.label); } }, 0); });
@@ -304,12 +304,14 @@
     dd.style.left = Math.max(4, x) + 'px'; dd.style.top = y + 'px';
     return dd;
   };
-  document.addEventListener('mousedown', (e) => { if (openDD && !(e.target.closest && (e.target.closest('.dd') || e.target.closest('.mb-item')))) FP.closeMenus(); });
+  document.addEventListener('pointerdown', (e) => { if (openDD && !(e.target.closest && (e.target.closest('.dd') || e.target.closest('.mb-item')))) FP.closeMenus(); });
   FP.menubar = function (bar, menus) {
     Object.keys(menus).forEach(name => {
       const el = FP.h('div', { class: 'mb-item' }, name);
       const open = () => { FP.closeMenus(); el.classList.add('open'); const r = el.getBoundingClientRect(); FP.menu({ x: r.left, y: r.bottom + 2 }, typeof menus[name] === 'function' ? menus[name]() : menus[name]); el.classList.add('open'); };
-      el.addEventListener('mousedown', (e) => { e.preventDefault(); if (el.classList.contains('open')) FP.closeMenus(); else open(); });
+      const toggle = () => { if (el.classList.contains('open')) FP.closeMenus(); else open(); }; let viaMouse = false;
+      el.addEventListener('pointerdown', (e) => { viaMouse = e.pointerType === 'mouse'; if (viaMouse) { e.preventDefault(); toggle(); } });
+      el.addEventListener('click', () => { if (viaMouse) { viaMouse = false; return; } toggle(); });
       el.addEventListener('mouseenter', () => { if (FP.$('.mb-item.open') && !el.classList.contains('open')) open(); });
       bar.appendChild(el);
     });
@@ -342,10 +344,14 @@
 
   /* ---------- Archivos ---------- */
   FP.pickFiles = (accept, multiple) => new Promise((res) => {
-    const i = FP.h('input', { type: 'file', accept: accept || '', multiple: !!multiple, style: { display: 'none' } });
-    i.addEventListener('change', () => { res(Array.from(i.files || [])); i.remove(); });
-    window.addEventListener('focus', () => setTimeout(() => { if (!i.files || !i.files.length) { res([]); i.remove(); } }, 800), { once: true });
+    // El input queda en el documento hasta que llegue 'change' o 'cancel': en móviles (sobre todo iPhone) el cambio puede tardar
+    // y quitar el input antes hace que se pierda la elección. El truco del foco solo se usa con ratón (en móvil descartaba archivos).
+    const i = FP.h('input', { type: 'file', accept: accept || '', multiple: !!multiple, style: { position: 'fixed', left: '-9999px', top: '0', width: '1px', height: '1px', opacity: '0' } });
+    let done = false; const fin = (arr) => { if (done) return; done = true; res(arr); setTimeout(() => i.remove(), 0); };
+    i.addEventListener('change', () => fin(Array.from(i.files || [])));
+    i.addEventListener('cancel', () => fin([]));
     document.body.appendChild(i); i.click();
+    if (!FP.coarse) window.addEventListener('focus', () => setTimeout(() => { if (!i.files || !i.files.length) fin([]); }, 1500), { once: true });
   });
   FP.download = (blob, name) => {
     const url = URL.createObjectURL(blob); const a = FP.h('a', { href: url, download: name, style: { display: 'none' } });

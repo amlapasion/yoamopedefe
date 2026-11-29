@@ -1,6 +1,6 @@
 /* YO AMO EL PEDEFE · service worker: permite instalar la app y usarla sin conexión.
    Sube VERSION al publicar cambios para renovar la caché. */
-const VERSION = '1.10.0';
+const VERSION = '1.10.1';
 const CACHE = 'pedefe-' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/favicon-32.png',
   'lib/ocr-engine.js', 'vendor/pdf-lib.min.js', 'vendor/jszip.min.js', 'vendor/pdfjs/pdf.js', 'vendor/pdfjs/pdf.worker.js',
@@ -36,7 +36,8 @@ self.addEventListener('fetch', (e) => {
     } else { // lo demás: red primero (siempre la última versión) y caché si no hay conexión
       e.respondWith(Promise.race([fetch(req), timeout(6000)]).then((r) => put(req, r)).catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())));
     }
-  } else if (CDN.includes(u.hostname)) { // librerías de CDN: caché primero
-    e.respondWith(caches.match(req).then((m) => m || fetch(req).then((r) => put(req, r))));
+  } else if (CDN.includes(u.hostname)) { // librerías de CDN: caché primero. Siempre en modo CORS para que la copia guardada sirva igual a <script> y a fetch()
+    const creq = new Request(req.url, { mode: 'cors', credentials: 'omit' });
+    e.respondWith(caches.match(creq.url).then((m) => (m && m.type !== 'opaque') ? m : fetch(creq).then((r) => put(creq, r)).catch(() => m || Response.error())));
   }
 });

@@ -112,6 +112,8 @@ header{gap:12px 16px}
 .hero-card .hero-go{margin-top:8px;background:linear-gradient(135deg,#e5174f,#ff5a4d);color:#fff;font-weight:700;font-size:15px;padding:9px 22px;border-radius:999px}
 @media(max-width:600px){.hero-card{padding:20px 16px}.hero-card b{font-size:19px}}
 @media(max-width:640px){html.fp-open header{display:none}html.fp-open #pdfed{top:0!important}}
+#st .jl{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:10px;color:var(--ink,#14213d)}#st .jt{flex:1;min-width:0}#st .je{white-space:nowrap;font-weight:500;opacity:.7}#st .jb{height:8px;border-radius:99px;background:#0001;overflow:hidden;margin-top:6px}#st .jb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e5174f,#ff5a4d);transition:width .4s;border-radius:99px}
+.spin{width:16px;height:16px;border:3px solid #e5174f33;border-top-color:#e5174f;border-radius:50%;animation:sp 1s linear infinite;flex:none}@keyframes sp{to{transform:rotate(360deg)}}
 #inst{margin-left:auto;background:linear-gradient(135deg,#e5174f,#ff5a4d);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 14px inherit;cursor:pointer;box-shadow:0 4px 12px #e5174f55}
 #instd{position:fixed;inset:0;z-index:200;background:#101a3399;display:grid;place-items:center;padding:16px}#instd>div{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:20px 22px;box-shadow:0 20px 50px #0006}#instd h3{margin:0 0 8px}#instd ol{padding-left:20px;line-height:1.6}
 </style>
@@ -138,9 +140,15 @@ const $=s=>document.querySelector(s);
 const H=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k.startsWith('on')?e[k]=a[k]:k=='class'?e.className=a[k]:e.setAttribute(k,a[k]);e.append(...c);return e};
 const tick=()=>new Promise(r=>setTimeout(r));
 const kb=n=>n>1048576?(n/1048576).toFixed(2)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-const prog=(p,t)=>{$('#pb').style.width=Math.round(p*100)+'%';$('#pbw').style.opacity=p>=1?0:1;if(t!==undefined)$('#st')&&($('#st').textContent=t)};
+let _pT=0,_pS=0;
+const prog=(p,t)=>{$('#pb').style.width=Math.round(p*100)+'%';$('#pbw').style.opacity=p>=1?0:1;const st=$('#st');if(!st||t===undefined)return;
+ if(t&&p<1){if(!st.querySelector('.jt')){st.innerHTML='<div class="jl"><span class="spin"></span><span class="jt"></span><span class="je"></span></div><div class="jb"><i></i></div>';_pS=Date.now();clearInterval(_pT);_pT=setInterval(()=>{const e=$('#st .je');if(!e)return clearInterval(_pT);e.textContent=' · '+Math.round((Date.now()-_pS)/1000)+' s'},1000)}
+  st.querySelector('.jt').textContent=t;const i=st.querySelector('.jb i');i.style.width=Math.round(Math.max(.03,p)*100)+'%'}
+ else{clearInterval(_pT);st.textContent=t||''}};
 let errT;const err=e=>{const m=e&&e.name=='PasswordException'?'Este PDF está protegido con contraseña y no se puede abrir.':(e&&e.message)||String(e);const b=$('#err');b.textContent=m;b.hidden=false;clearTimeout(errT);errT=setTimeout(()=>b.hidden=true,9000)};
 $('#err').onclick=()=>$('#err').hidden=true;
+addEventListener('error',e=>{if(e&&e.message&&!/ResizeObserver|Script error/.test(e.message))err(new Error('Error inesperado: '+e.message))});
+addEventListener('unhandledrejection',e=>{const r=e&&e.reason;if(r&&!r.cancel&&r.name!='AbortError')err(new Error('Error: '+((r&&r.message)||r)))});
 const dl=(b,n)=>{const u=URL.createObjectURL(b),a=H('a',{href:u,download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
 const cvBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
 const base=n=>(n||'documento').replace(/\.[^.]+$/,'');
@@ -780,6 +788,7 @@ function mobInit(){const o=$('#m_open');if(!o||o._i)return;o._i=1;
 /* Criterio: MAYOR = cambio incompatible · MENOR = herramienta o función nueva · PARCHE = corrección.
    Al modificar el proyecto, añade una entrada AL PRINCIPIO de CHANGELOG: el pie de página y la versión interna salen de ahí. */
 const CHANGELOG=[
+ ['1.10.1','Móvil: el selector de archivos del editor ya no descarta la elección y los menús responden al toque (iPhone/iPad). OCR: línea de carga con fases, porcentaje y segundos, tiempos máximos con alternativa y menos memoria con fotos grandes. Avisos visibles de errores'],
  ['1.10.0','App instalable (PWA, también sin conexión). OCR mucho más preciso (modelos best, corrección de sombras y contraste, enderezado y giro automático, modo máxima precisión). Escaneo con cámara a OCR. Editor PDF usable con el dedo (arrastrar, pellizcar, editar texto al tocar)'],
  ['1.9.0','Editor PDF avanzado destacado y centrado al inicio. Firma: nuevo método con la app AutoFirma del móvil (detecta iOS/Android, abre la app o la tienda), se quita @firma móvil, botón «Firmar» en la alternativa y sin explicación en AutoFirma de ordenador'],
  ['1.8.0','Editor PDF avanzado integrado (texto, imágenes, anotaciones, formularios, firma visual, OCR, páginas, conversión, compresión, cifrado AES-256, proyectos .pedefe e historial). pdf-lib y JSZip pasan a la carpeta vendor/ (funcionan sin conexión)'],
@@ -869,10 +878,10 @@ X.ocr=async()=>{const F=S.files[0],lang=$('#o_lg').value,dpi=+$('#o_dp').value,p
  const d=await D.load(F.bytes,{ignoreEncryption:true,updateMetadata:false}),ft=await d.embedFont(SF.Helvetica),pgs=d.getPages();
  for(let i=1;i<=F.n;i++){const tc=await(await F.doc.getPage(i)).getTextContent();if(force||tc.items.reduce((a,s)=>a+s.str.trim().length,0)<15)todo.push(i)}
  if(!todo.length)throw new Error('No se han detectado páginas escaneadas: todas contienen texto. Marca «Forzar OCR» si quieres reconocerlas igualmente.');
- let done=0,nw=0,conf=0,skip=0;$('#st').textContent='Preparando el motor OCR (primera vez: descarga del idioma)…';
- const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,(done+m.progress)/todo.length),`OCR: página ${todo[Math.min(done,todo.length-1)]} (${done+1} de ${todo.length}) · ${Math.round(m.progress*100)}%`)},3);
+ let done=0,nw=0,conf=0,skip=0;prog(.02,'Iniciando OCR…');await PedefeOCR.tick();
+ const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,.35+.63*(done+m.progress)/todo.length),`Leyendo el texto · página ${todo[Math.min(done,todo.length-1)]} (${done+1} de ${todo.length}) · ${Math.round(m.progress*100)}%`)},3,(t,q)=>prog(Math.max(.02,.35*q),t));
  try{for(const i of todo){const p=await F.doc.getPage(i);if(p.rotate){skip++;done++;continue}
-   const s=dpi/72,c=await pageCv(p,s),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,autoRotate:false}),[,,,top]=p.view,[x0]=p.view,pg=pgs[i-1];
+   prog(.35+.63*done/todo.length,`Preparando la página ${i} (${done+1} de ${todo.length})…`);await PedefeOCR.tick();const s=dpi/72,c=await pageCv(p,s),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,autoRotate:false,onStage:t=>prog(.35+.63*done/todo.length,t+` (página ${i})`)}),[,,,top]=p.view,[x0]=p.view,pg=pgs[i-1];
    const words=data.words;
    pg.pushOperators(PDFLib.pushGraphicsState(),PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible));
    for(const wd of words){const t=clean(wd.text||'').trim();if(!t)continue;const b=wd.bbox,wp=(b.x1-b.x0)/s,hp=(b.y1-b.y0)/s,w1=ft.widthOfTextAtSize(t,1);
@@ -1047,10 +1056,10 @@ function invisText(pg,ft,words,L,it){pg.pushOperators(PDFLib.pushGraphicsState()
   pg.drawText(t+' ',{x:L.x+b.x0*ws,y:L.y+L.h-b.y1*hs+hp*.2,size:Math.max(2,Math.min(wp/w1,hp*1.1)),font:ft})}
  pg.pushOperators(PDFLib.popGraphicsState())}
 X.ocrimg=async()=>{const lang=$('#o_lg').value,prec=$('#o_pr').value,mode=$('#o_ty').value,tot=S.files.length,rs=[];let k=0;
- $('#st').textContent='Preparando el motor OCR (primera vez: descarga del idioma)…';
- const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,(k+m.progress)/tot),`OCR: imagen ${Math.min(k+1,tot)} de ${tot} · ${Math.round(m.progress*100)}%`)},3);
- try{for(let i=0;i<tot;i++){k=i;const f=S.files[i];let its;try{its=await loadImgs(f)}catch(e){throw new Error(`«${f.name}»: ${e.message}`)}
-   for(let j=0;j<its.length;j++){const it=its[j],c=itCanvas(it,1),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,minLong:2200,autoRotate:true}),words=data.words.map(x=>({text:x.text,bbox:x.bbox}));
+ prog(.02,'Iniciando OCR…');await PedefeOCR.tick();
+ const w=await PedefeOCR.getWorker(lang,m=>{if(m.status=='recognizing text')prog(Math.min(.99,.35+.63*(k+m.progress)/tot),`Leyendo el texto · imagen ${Math.min(k+1,tot)} de ${tot} · ${Math.round(m.progress*100)}%`)},3,(t,q)=>prog(Math.max(.02,.35*q),t));
+ try{for(let i=0;i<tot;i++){k=i;const f=S.files[i];let its;prog(.35+.63*i/tot,`Abriendo la imagen ${i+1} de ${tot}…`);await PedefeOCR.tick();try{its=await loadImgs(f)}catch(e){throw new Error(`«${f.name}»: ${e.message}`)}
+   for(let j=0;j<its.length;j++){const it=its[j],sc=Math.min(1,3200/Math.max(it.w,it.h)),c=itCanvas(it,sc),data=await PedefeOCR.recognize(w,c,{precision:prec,mode,minLong:2200,autoRotate:true,onStage:t=>prog(.35+.63*i/tot,`${t} (imagen ${i+1} de ${tot})`)}),words=data.words.map(x=>({text:x.text,bbox:{x0:x.bbox.x0/sc,y0:x.bbox.y0/sc,x1:x.bbox.x1/sc,y1:x.bbox.y1/sc}}));
     rs.push({fi:i,j,name:it.name,w:it.w,h:it.h,words,text:PedefeOCR.tidy(data.text),conf:data.conf||0,rot:data.rot||0,ang:data.angle||0});c.width=c.height=0;it.bm&&it.bm.close()}
    await tick()}
  }finally{await w.terminate()}
